@@ -1,0 +1,93 @@
+{
+  "schema_version": 2,
+  "result_type": "pruning",
+  "model": "Qwen/Qwen3.5-4B",
+  "model_revision": null,
+  "quantization": "4bit",
+  "dataset": "wikitext-103-raw-v1",
+  "evaluation_split": "test",
+  "calibration_split": "validation",
+  "pruning_method": "similarity",
+  "requested_pruning_ratio": 0.2,
+  "actual_pruning_ratio": 0.1875,
+  "seed": 42,
+  "eligible_layers": [
+    3,
+    7,
+    11,
+    15,
+    19,
+    23,
+    27,
+    31
+  ],
+  "selected_heads": {
+    "3": [
+      2,
+      14,
+      15
+    ],
+    "7": [
+      3,
+      5,
+      6
+    ],
+    "11": [
+      2,
+      4,
+      11
+    ],
+    "15": [
+      2,
+      3,
+      5
+    ],
+    "19": [
+      1,
+      7,
+      8
+    ],
+    "23": [
+      3,
+      8,
+      14
+    ],
+    "27": [
+      2,
+      8,
+      10
+    ],
+    "31": [
+      3,
+      9,
+      10
+    ]
+  },
+  "metrics": {
+    "loss": 2.898456028654684,
+    "perplexity": 18.146108627319336,
+    "tokens": 296473,
+    "lm_harness": {
+      "hellaswag": {
+        "name": "hellaswag",
+        "alias": "hellaswag",
+        "sample_len": 10042,
+        "acc,none": 0.5067715594503087,
+        "acc_stderr,none": 0.0049893237874137734,
+        "acc_norm,none": 0.6835291774546903,
+        "acc_norm_stderr,none": 0.004641484273334992
+      }
+    }
+  },
+  "harness_enabled": true,
+  "harness_tasks": [
+    "hellaswag"
+  ],
+  "measurement_batches": 16,
+  "measurement_max_length": 512,
+  "measurement_file": null,
+  "absolute_similarity": true,
+  "command": "/workspace/.venv/bin/python scripts/run_similarity_pruning.py --model Qwen/Qwen3.5-4B --harness-tasks hellaswag",
+  "git_commit": "071eee3c7fecb6e1fc325356f9ab1769267af2fa",
+  "timestamp": "20260919-164624"
+}

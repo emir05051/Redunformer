@@ -1,16 +1,12 @@
 from __future__ import annotations
 
 import argparse
-import json
-import time
 from pathlib import Path
 
 from redundancy.data import get_wikitext_dataset
 from redundancy.eval import evaluate_lm_harness, evaluate_perplexity
 from redundancy.experiment import (
-    SCHEMA_VERSION,
-    current_command,
-    current_git_commit,
+    build_experiment_result,
     model_slug,
     parse_float_values,
     ratio_seed_suffix,
@@ -131,29 +127,19 @@ def main():
         run_harness=not args.disable_lm_harness,
         harness_tasks=harness_tasks,
     )
-    baseline_payload = {
-        "schema_version": SCHEMA_VERSION,
-        "result_type": "baseline",
-        "model": args.model,
-        "model_revision": args.model_revision,
-        "quantization": "4bit" if wrapper.is_quantized else "none",
-        "dataset": args.dataset,
-        "evaluation_split": "test",
-        "calibration_split": "validation",
-        "pruning_method": "baseline",
-        "requested_pruning_ratio": 0.0,
-        "actual_pruning_ratio": 0.0,
-        "seed": None,
-        "eligible_layers": list(model_meta.eligible_layers),
-        "selected_heads": {},
-        "metrics": baseline_metrics,
-        "harness_enabled": not args.disable_lm_harness,
-        "harness_tasks": harness_tasks if not args.disable_lm_harness else [],
-        "command": current_command(),
-        "git_commit": current_git_commit(),
-        "timestamp": time.strftime("%Y%m%d-%H%M%S"),
-    }
-    write_json(root / "baseline_schema_v2.json", baseline_payload)
+    baseline_payload = build_experiment_result(
+        result_type="baseline",
+        model=args.model,
+        model_revision=args.model_revision,
+        quantization="4bit" if wrapper.is_quantized else "none",
+        dataset=args.dataset,
+        metrics=baseline_metrics,
+        eligible_layers=model_meta.eligible_layers,
+        harness_enabled=not args.disable_lm_harness,
+        harness_tasks=harness_tasks,
+        hardware_device=str(wrapper.device),
+    )
+    write_json(root / f"baseline_{model_slug(args.model)}.json", baseline_payload)
 
     for seed in seeds:
         similarity_matrices = None
@@ -254,33 +240,26 @@ def main():
                     for handle in handles:
                         handle.remove()
 
-                payload = {
-                    "schema_version": SCHEMA_VERSION,
-                    "result_type": "pruning",
-                    "model": args.model,
-                    "model_revision": args.model_revision,
-                    "quantization": "4bit" if wrapper.is_quantized else "none",
-                    "dataset": args.dataset,
-                    "evaluation_split": "test",
-                    "calibration_split": "validation",
-                    "pruning_method": method,
-                    "requested_pruning_ratio": ratio,
-                    "actual_pruning_ratio": plan.actual_ratio,
-                    "seed": seed,
-                    "eligible_layers": plan.eligible_layers,
-                    "selected_heads": {
-                        str(layer): heads
-                        for layer, heads in plan.selected_heads.items()
+                payload = build_experiment_result(
+                    result_type="pruning",
+                    model=args.model,
+                    model_revision=args.model_revision,
+                    quantization="4bit" if wrapper.is_quantized else "none",
+                    dataset=args.dataset,
+                    metrics=metrics,
+                    plan=plan,
+                    harness_enabled=run_harness,
+                    harness_tasks=harness_tasks,
+                    measurement={
+                        "num_batches": args.measurement_batches,
+                        "max_length": args.max_length,
+                        "file": str(similarity_path) if method == "similarity" else (
+                            str(importance_path) if method == "gradient" else None
+                        ),
+                        "absolute_similarity": not args.signed_similarity,
                     },
-                    "metrics": metrics,
-                    "harness_enabled": run_harness,
-                    "harness_tasks": harness_tasks if run_harness else [],
-                    "measurement_batches": args.measurement_batches,
-                    "measurement_max_length": args.max_length,
-                    "command": current_command(),
-                    "git_commit": current_git_commit(),
-                    "timestamp": time.strftime("%Y%m%d-%H%M%S"),
-                }
+                    hardware_device=str(wrapper.device),
+                )
 
                 suffix = ratio_seed_suffix(ratio, seed)
                 output_file = root / f"{method}_{model_slug(args.model)}_{suffix}.json"

@@ -1,13 +1,10 @@
 import argparse
-import time
 from pathlib import Path
 
 from redundancy.data import get_wikitext_dataset
 from redundancy.eval import evaluate_lm_harness, evaluate_perplexity
 from redundancy.experiment import (
-    SCHEMA_VERSION,
-    current_command,
-    current_git_commit,
+    build_experiment_result,
     model_slug,
     ratio_seed_suffix,
     resolve_harness_tasks,
@@ -78,36 +75,23 @@ def main():
         for handle in handles:
             handle.remove()
 
-    payload = {
-        "schema_version": SCHEMA_VERSION,
-        "result_type": "pruning",
-        "model": args.model,
-        "model_revision": args.model_revision,
-        "quantization": "4bit" if wrapper.is_quantized else "none",
-        "dataset": args.dataset,
-        "evaluation_split": "test",
-        "calibration_split": "validation",
-        "pruning_method": "gradient",
-        "requested_pruning_ratio": args.ratio,
-        "actual_pruning_ratio": plan.actual_ratio,
-        "seed": args.seed,
-        "eligible_layers": plan.eligible_layers,
-        "selected_heads": {str(k): v for k, v in plan.selected_heads.items()},
-        "metrics": {
-            "loss": loss,
-            "perplexity": perplexity,
-            "tokens": tokens,
-            "lm_harness": harness,
+    payload = build_experiment_result(
+        result_type='pruning',
+        model=args.model,
+        model_revision=args.model_revision,
+        quantization="4bit" if wrapper.is_quantized else "none",
+        dataset=args.dataset,
+        metrics={"loss": loss, "perplexity": perplexity, "tokens": tokens, "lm_harness": harness},
+        plan=plan,
+        harness_enabled=not args.disable_lm_harness,
+        harness_tasks=harness_tasks,
+        hardware_device=str(wrapper.device),
+        measurement={
+            "num_batches": args.importance_batches,
+            "max_length": args.max_length,
+            "file": args.measurement_file,
         },
-        "harness_enabled": not args.disable_lm_harness,
-        "harness_tasks": harness_tasks if not args.disable_lm_harness else [],
-        "measurement_batches": args.importance_batches,
-        "measurement_max_length": args.max_length,
-        "measurement_file": args.measurement_file,
-        "command": current_command(),
-        "git_commit": current_git_commit(),
-        "timestamp": time.strftime("%Y%m%d-%H%M%S"),
-    }
+    )
 
     output_dir = Path("configs/experiments") / model_slug(args.model)
     suffix = ratio_seed_suffix(args.ratio, args.seed)

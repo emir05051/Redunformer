@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import time
 from pathlib import Path
@@ -9,9 +8,8 @@ from pathlib import Path
 from redundancy.data import get_c4_recovery_dataset, get_wikitext_dataset
 from redundancy.eval import evaluate_lm_harness, evaluate_perplexity
 from redundancy.experiment import (
-    SCHEMA_VERSION,
-    current_command,
-    current_git_commit,
+    build_experiment_result,
+    write_json,
     model_slug,
     ratio_seed_suffix,
     resolve_harness_tasks,
@@ -34,11 +32,6 @@ def _evaluate_loss(redundancy_model, dataset):
         device=redundancy_model.device,
     )
     return {"loss": loss, "perplexity": perplexity, "tokens": tokens}
-
-
-def _write_json(path, value):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, allow_nan=False), encoding="utf-8")
 
 
 def parse_args():
@@ -167,54 +160,46 @@ def main():
         if not math.isfinite(recovered_percent):
             recovered_percent = None
 
-    metrics = {
+    recovery_comparison = {
         "baseline": baseline_metrics,
         "pruned": {**pruned_metrics, "lm_harness": pruned_harness},
-        "recovered": {**recovered_metrics, "lm_harness": recovered_harness},
         "loss_recovered_percent": recovered_percent,
     }
-    payload = {
-        "schema_version": SCHEMA_VERSION,
-        "result_type": "recovery",
-        "model": args.model,
-        "model_revision": args.model_revision,
-        "quantization": "4bit" if redundancy_model.is_quantized else "none",
-        "dataset": "wikitext-103-raw-v1",
-        "evaluation_split": "test",
-        "calibration_split": "validation" if calibration_dataset is not None else None,
-        "pruning_method": args.pruning_method,
-        "requested_pruning_ratio": args.ratio,
-        "actual_pruning_ratio": plan.actual_ratio,
-        "seed": args.seed,
-        "eligible_layers": plan.eligible_layers,
-        "selected_heads": {
-            str(layer): heads for layer, heads in plan.selected_heads.items()
+    payload = build_experiment_result(
+        result_type="recovery",
+        model=args.model,
+        model_revision=args.model_revision,
+        quantization="4bit" if redundancy_model.is_quantized else "none",
+        dataset="wikitext-103-raw-v1",
+        metrics={**recovered_metrics, "lm_harness": recovered_harness},
+        plan=plan,
+        harness_enabled=args.run_lm_harness,
+        harness_tasks=harness_tasks,
+        measurement={
+            "num_batches": args.importance_batches,
+            "max_length": args.sequence_length,
+            "file": args.measurement_file,
+            "absolute_similarity": True,
         },
-        "metrics": metrics,
-        "measurement_file": args.measurement_file,
-        "harness_enabled": args.run_lm_harness,
-        "harness_tasks": harness_tasks if args.run_lm_harness else [],
-        "c4": c4_dataset.metadata.to_dict(),
-        "training": {
+        recovery=recovery_comparison,
+        training_dataset=c4_dataset.metadata.to_dict(),
+        training={
             **recovery_config.to_dict(),
             "optimizer_steps": recovery_result.optimizer_steps,
             "tokens_seen": recovery_result.tokens_seen,
             "trainable_parameters": recovery_result.trainable_parameters,
             "total_parameters": recovery_result.total_parameters,
         },
-        "hardware_device": str(redundancy_model.device),
-        "command": current_command(),
-        "git_commit": current_git_commit(),
-        "timestamp": timestamp,
-    }
+        hardware_device=str(redundancy_model.device),
+    )
 
     save_recovery_adapter(recovery_result, output_directory)
-    _write_json(output_directory / "metrics.json", payload)
-    _write_json(output_directory / "training_history.json", recovery_result.training_history)
-    _write_json(output_directory / "run_config.json", vars(args))
+    write_json(output_directory / "metrics.json", payload)
+    write_json(output_directory / "training_history.json", recovery_result.training_history)
+    write_json(output_directory / "run_config.json", vars(args))
 
     mirror_path = Path("configs/experiments") / slug / f"recovery_{run_id}.json"
-    _write_json(mirror_path, payload)
+    write_json(mirror_path, payload)
 
     print(f"Recovery completed. Artifacts: {output_directory}")
     print(f"Recovered loss: {recovered_metrics['loss']:.4f} ({recovered_percent}%)")

@@ -4,10 +4,11 @@ import json
 import shlex
 import subprocess
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 ALL_HARNESS_TASKS = [
     "hellaswag",
@@ -69,7 +70,9 @@ def resolve_harness_tasks(tasks: list[str] | None) -> list[str]:
     return list(dict.fromkeys(flattened))
 
 
-def ratio_selected(requested_ratio: float, selected_ratios: Iterable[float], tolerance: float = 1e-9) -> bool:
+def ratio_selected(
+    requested_ratio: float, selected_ratios: Iterable[float], tolerance: float = 1e-9
+) -> bool:
     return any(abs(requested_ratio - candidate) <= tolerance for candidate in selected_ratios)
 
 
@@ -96,3 +99,90 @@ def write_json(path: str | Path, value) -> Path:
         encoding="utf-8",
     )
     return destination
+
+
+def evaluation_metrics(metrics: dict) -> dict:
+    return {
+        "loss": metrics.get("loss"),
+        "perplexity": metrics.get("perplexity"),
+        "tokens": metrics.get("tokens"),
+        "lm_harness": metrics.get("lm_harness") or {},
+    }
+
+
+def build_experiment_result(
+    *,
+    result_type: str,
+    model: str,
+    model_revision: str | None,
+    quantization: str,
+    dataset: str,
+    metrics: dict,
+    plan=None,
+    eligible_layers=(),
+    harness_enabled: bool = False,
+    harness_tasks=(),
+    measurement: dict | None = None,
+    recovery: dict | None = None,
+    training: dict | None = None,
+    training_dataset: dict | None = None,
+    hardware_device: str | None = None,
+) -> dict:
+    if result_type not in {"baseline", "pruning", "recovery"}:
+        raise ValueError(f"Unknown result type: {result_type}")
+    if (plan is None) != (result_type == "baseline"):
+        raise ValueError("Pruning and recovery require a plan; baseline must not have one")
+    if (recovery is not None) != (result_type == "recovery"):
+        raise ValueError("Only recovery results must include recovery comparisons")
+    method = plan.method if plan is not None else "baseline"
+    uses_measurement = method in {"similarity", "gradient"}
+    measurement_config = None
+    if uses_measurement:
+        supplied = measurement or {}
+        measurement_config = {
+            "num_batches": supplied.get("num_batches"),
+            "max_length": supplied.get("max_length"),
+            "file": supplied.get("file"),
+            "absolute_similarity": (
+                supplied.get("absolute_similarity", True) if method == "similarity" else None
+            ),
+        }
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "result_type": result_type,
+        "model": model,
+        "model_revision": model_revision,
+        "quantization": quantization,
+        "dataset": dataset,
+        "evaluation_split": "test",
+        "calibration_split": "validation" if uses_measurement else None,
+        "pruning_method": method,
+        "requested_pruning_ratio": plan.requested_ratio if plan is not None else 0.0,
+        "actual_pruning_ratio": plan.actual_ratio if plan is not None else 0.0,
+        "seed": plan.seed if plan is not None else None,
+        "eligible_layers": list(plan.eligible_layers if plan is not None else eligible_layers),
+        "selected_heads": (
+            {str(layer): heads for layer, heads in sorted(plan.selected_heads.items())}
+            if plan is not None
+            else {}
+        ),
+        "metrics": evaluation_metrics(metrics),
+        "harness_enabled": harness_enabled,
+        "harness_tasks": list(harness_tasks) if harness_enabled else [],
+        "measurement": measurement_config,
+        "recovery": (
+            {
+                "baseline": evaluation_metrics(recovery["baseline"]),
+                "pruned": evaluation_metrics(recovery["pruned"]),
+                "loss_recovered_percent": recovery.get("loss_recovered_percent"),
+            }
+            if recovery is not None
+            else None
+        ),
+        "training": training,
+        "training_dataset": training_dataset,
+        "hardware_device": hardware_device,
+        "command": current_command(),
+        "git_commit": current_git_commit(),
+        "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }

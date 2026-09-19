@@ -1,0 +1,77 @@
+{
+  "schema_version": 3,
+  "result_type": "baseline",
+  "model": "gpt2",
+  "model_revision": null,
+  "quantization": "none",
+  "dataset": "wikitext-103-raw-v1",
+  "evaluation_split": "test",
+  "calibration_split": null,
+  "pruning_method": "baseline",
+  "requested_pruning_ratio": 0.0,
+  "actual_pruning_ratio": 0.0,
+  "seed": null,
+  "eligible_layers": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "selected_heads": {},
+  "metrics": {
+    "loss": 3.2030965576198787,
+    "perplexity": 24.60861587524414,
+    "tokens": 285619,
+    "lm_harness": {
+      "hellaswag": {
+        "name": "hellaswag",
+        "alias": "hellaswag",
+        "sample_len": 10042,
+        "acc,none": 0.28799044015136427,
+        "acc_stderr,none": 0.004519011688417563,
+        "acc_norm,none": 0.3123879705238,
+        "acc_norm_stderr,none": 0.004625198756710025
+      },
+      "piqa": {
+        "name": "piqa",
+        "alias": "piqa",
+        "sample_len": 1838,
+        "acc,none": 0.6245919477693145,
+        "acc_stderr,none": 0.011297839589776652,
+        "acc_norm,none": 0.6316648531011969,
+        "acc_norm_stderr,none": 0.011254089354334288
+      },
+      "arc_easy": {
+        "name": "arc_easy",
+        "alias": "arc_easy",
+        "sample_len": 2376,
+        "acc,none": 0.4393939393939394,
+        "acc_stderr,none": 0.010184134315437384,
+        "acc_norm,none": 0.40235690235690236,
+        "acc_norm_stderr,none": 0.01006224471101146
+      }
+    }
+  },
+  "harness_enabled": true,
+  "harness_tasks": [
+    "hellaswag",
+    "piqa",
+    "arc_easy"
+  ],
+  "measurement": null,
+  "recovery": null,
+  "training": null,
+  "training_dataset": null,
+  "hardware_device": "cuda",
+  "command": "/workspace/.venv/bin/python scripts/run_baseline.py --model gpt2",
+  "git_commit": "071eee3c7fecb6e1fc325356f9ab1769267af2fa",
+  "timestamp": "2026-09-19T18:59:49+00:00"
+}

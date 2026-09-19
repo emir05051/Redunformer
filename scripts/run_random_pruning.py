@@ -1,13 +1,10 @@
 import argparse
-import time
 from pathlib import Path
 
 from redundancy.data import get_wikitext_dataset
 from redundancy.eval import evaluate_lm_harness, evaluate_perplexity
 from redundancy.experiment import (
-    SCHEMA_VERSION,
-    current_command,
-    current_git_commit,
+    build_experiment_result,
     model_slug,
     ratio_seed_suffix,
     resolve_harness_tasks,
@@ -68,33 +65,18 @@ def main():
         for handle in handles:
             handle.remove()
 
-    payload = {
-        "schema_version": SCHEMA_VERSION,
-        "result_type": "pruning",
-        "model": args.model,
-        "model_revision": args.model_revision,
-        "quantization": "4bit" if wrapper.is_quantized else "none",
-        "dataset": args.dataset,
-        "evaluation_split": "test",
-        "calibration_split": None,
-        "pruning_method": "random",
-        "requested_pruning_ratio": args.ratio,
-        "actual_pruning_ratio": plan.actual_ratio,
-        "seed": args.seed,
-        "eligible_layers": plan.eligible_layers,
-        "selected_heads": {str(k): v for k, v in plan.selected_heads.items()},
-        "metrics": {
-            "loss": loss,
-            "perplexity": perplexity,
-            "tokens": tokens,
-            "lm_harness": harness,
-        },
-        "harness_enabled": not args.disable_lm_harness,
-        "harness_tasks": harness_tasks if not args.disable_lm_harness else [],
-        "command": current_command(),
-        "git_commit": current_git_commit(),
-        "timestamp": time.strftime("%Y%m%d-%H%M%S"),
-    }
+    payload = build_experiment_result(
+        result_type='pruning',
+        model=args.model,
+        model_revision=args.model_revision,
+        quantization="4bit" if wrapper.is_quantized else "none",
+        dataset=args.dataset,
+        metrics={"loss": loss, "perplexity": perplexity, "tokens": tokens, "lm_harness": harness},
+        plan=plan,
+        harness_enabled=not args.disable_lm_harness,
+        harness_tasks=harness_tasks,
+        hardware_device=str(wrapper.device),
+    )
 
     output_dir = Path("configs/experiments") / model_slug(args.model)
     suffix = ratio_seed_suffix(args.ratio, args.seed)

@@ -1,0 +1,125 @@
+{
+  "schema_version": 2,
+  "result_type": "pruning",
+  "model": "gpt2",
+  "model_revision": null,
+  "quantization": "none",
+  "dataset": "wikitext-103-raw-v1",
+  "evaluation_split": "test",
+  "calibration_split": "validation",
+  "pruning_method": "similarity",
+  "requested_pruning_ratio": 0.2,
+  "actual_pruning_ratio": 0.16666666666666666,
+  "seed": 42,
+  "eligible_layers": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "selected_heads": {
+    "0": [
+      0,
+      10
+    ],
+    "1": [
+      3,
+      5
+    ],
+    "2": [
+      1,
+      5
+    ],
+    "3": [
+      3,
+      5
+    ],
+    "4": [
+      1,
+      2
+    ],
+    "5": [
+      2,
+      9
+    ],
+    "6": [
+      2,
+      6
+    ],
+    "7": [
+      2,
+      6
+    ],
+    "8": [
+      1,
+      5
+    ],
+    "9": [
+      1,
+      8
+    ],
+    "10": [
+      3,
+      6
+    ],
+    "11": [
+      0,
+      1
+    ]
+  },
+  "metrics": {
+    "loss": 6.858344143220696,
+    "perplexity": 951.7896728515625,
+    "tokens": 285619,
+    "lm_harness": {
+      "hellaswag": {
+        "name": "hellaswag",
+        "alias": "hellaswag",
+        "sample_len": 10042,
+        "acc,none": 0.2688707428799044,
+        "acc_stderr,none": 0.0044246647614797,
+        "acc_norm,none": 0.28908583947420835,
+        "acc_norm_stderr,none": 0.004524113671259499
+      },
+      "piqa": {
+        "name": "piqa",
+        "alias": "piqa",
+        "sample_len": 1838,
+        "acc,none": 0.5636561479869423,
+        "acc_stderr,none": 0.011570895640553759,
+        "acc_norm,none": 0.5609357997823722,
+        "acc_norm_stderr,none": 0.01157886564932124
+      },
+      "arc_easy": {
+        "name": "arc_easy",
+        "alias": "arc_easy",
+        "sample_len": 2376,
+        "acc,none": 0.3413299663299663,
+        "acc_stderr,none": 0.009729473841242996,
+        "acc_norm,none": 0.3362794612794613,
+        "acc_norm_stderr,none": 0.0096941780727253
+      }
+    }
+  },
+  "harness_enabled": true,
+  "harness_tasks": [
+    "hellaswag",
+    "piqa",
+    "arc_easy"
+  ],
+  "measurement_batches": 16,
+  "measurement_max_length": 512,
+  "measurement_file": null,
+  "absolute_similarity": true,
+  "command": "/workspace/.venv/bin/python scripts/run_similarity_pruning.py",
+  "git_commit": "071eee3c7fecb6e1fc325356f9ab1769267af2fa",
+  "timestamp": "20260919-120917"
+}

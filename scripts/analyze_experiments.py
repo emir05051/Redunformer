@@ -37,7 +37,7 @@ def load_results(root: Path, verbose: bool = False):
                 print(f"Skipping unreadable result: {path}")
             continue
 
-        if data.get("schema_version") != SCHEMA_VERSION:
+        if not isinstance(data, dict) or data.get("schema_version") != SCHEMA_VERSION:
             if verbose:
                 print(f"Skipping legacy result: {path}")
             continue
@@ -362,10 +362,10 @@ def create_recovery_summary(records, output_dir: Path):
         if row.get("result_type") != "recovery":
             continue
 
-        recovery_metrics = row["metrics"]
+        recovery_metrics = row["recovery"]
         baseline = recovery_metrics.get("baseline", {})
         pruned = recovery_metrics.get("pruned", {})
-        recovered = recovery_metrics.get("recovered", {})
+        recovered = row["metrics"]
         rows.append(
             {
                 "model": row["model"],

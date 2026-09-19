@@ -438,13 +438,26 @@ uv run python scripts/run_pruning_sweep.py \
 
 # 11. Result format
 
-New pruning results use schema version 2.
+All baseline, single-method pruning, pruning-sweep, and recovery summaries use
+**schema version 3**, built by the same helper in `src/redundancy/experiment.py`.
+They have the same top-level keys in the same order. Fields that do not apply are
+`null`; an evaluation with no LM-Harness results uses `"lm_harness": {}`.
 
-A result contains information such as:
+The final evaluated model always has the same metric paths:
+
+```text
+metrics.loss
+metrics.perplexity
+metrics.tokens
+metrics.lm_harness
+```
+
+For a baseline this is the unpruned model; for pruning it is the masked model;
+for recovery it is the recovered model. Example similarity-pruning result:
 
 ```json
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "result_type": "pruning",
   "model": "gpt2",
   "model_revision": null,
@@ -464,25 +477,51 @@ A result contains information such as:
     "tokens": 0,
     "lm_harness": {}
   },
-  "harness_enabled": true,
-  "harness_tasks": [
-    "hellaswag",
-    "piqa",
-    "arc_easy"
-  ],
+  "harness_enabled": false,
+  "harness_tasks": [],
+  "measurement": {
+    "num_batches": 16,
+    "max_length": 512,
+    "file": null,
+    "absolute_similarity": true
+  },
+  "recovery": null,
+  "training": null,
+  "training_dataset": null,
+  "hardware_device": "cuda:0",
   "command": "...",
   "git_commit": "...",
-  "timestamp": "..."
+  "timestamp": "2026-09-19T12:00:00+00:00"
 }
 ```
 
-The exact command and Git commit are stored to improve reproducibility.
+`measurement` is `null` for baseline and random pruning. Gradient importance
+uses the same measurement keys, with `absolute_similarity: null`.
+`measurement.file` points to a supplied cache, or the sweep's measurement file.
+
+Recovery fills the following additional sections:
+
+- `recovery.baseline` and `recovery.pruned`: each uses the same four metric keys
+  as `metrics`, including an empty `lm_harness` object when that stage was not
+  evaluated with the harness.
+- `recovery.loss_recovered_percent`: percentage of excess loss recovered, or
+  `null` when undefined.
+- `training`: LoRA settings, optimizer steps, token count, and parameter counts.
+- `training_dataset`: the C4 subset metadata.
+
+The analysis script reads schema-v3 results. Rerun experiments to generate the
+standardized output; older result schemas are skipped. Timestamps use ISO 8601 UTC.
+
+Measurement caches, pruning plans, training histories, and raw run arguments
+remain separate artifact formats: their contents serve different purposes from
+an evaluated experiment summary.
 
 ---
 
 # 12. Result file naming
 
-New result files include:
+Baseline summaries use `baseline_<model>.json` in both the standalone script
+and the sweep. Pruning result files include:
 
 - requested ratio with four decimals
 - seed
@@ -711,7 +750,7 @@ This provides an additional analysis question:
 
 # 16. Legacy result files
 
-The repository may contain experiment files generated before schema version 2.
+The repository may contain experiment files generated before schema version 3.
 
 By default:
 
@@ -719,7 +758,8 @@ By default:
 uv run python scripts/analyze_experiments.py
 ```
 
-silently ignores incompatible legacy files.
+reads schema-v3 summaries and skips older schemas. Rerun experiments to produce
+the current format; existing files are not migrated.
 
 To see which files are skipped:
 
@@ -788,7 +828,7 @@ Recovery outputs include:
 - pruning plan
 - training metadata
 
-The analysis script summarizes schema-v2 recovery runs into:
+The analysis script summarizes schema-v3 recovery runs into:
 
 ```text
 recovery_summary.csv
