@@ -1,0 +1,19 @@
+.env
+
+.venv/
+.python-version
+__pycache__/
+*.pyc
+*.egg-info/
+
+configs/models/*
+!configs/models/.gitkeep
+
+# Hugging Face cache created when scripts are run from scripts/.
+scripts/configs/models/
+
+configs/datasets/*
+!configs/datasets/.gitkeep
+
+outputs/
+.uv-cache/
